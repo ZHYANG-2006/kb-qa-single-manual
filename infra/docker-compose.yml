@@ -1,0 +1,60 @@
+services:
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      # 如果你有前端静态文件目录，可挂载到 /usr/share/nginx/html
+      # - ../frontend/dist:/usr/share/nginx/html:ro
+    depends_on:
+      - backend
+
+  backend:
+    # 替换为你的后端镜像，或启用 build
+    image: your-backend-image:latest
+    container_name: backend
+    environment:
+      - TZ=Asia/Shanghai
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - OLLAMA_CHAT_MODEL=qwen2.5:7b-instruct
+      - OLLAMA_EMBED_MODEL=qwen3-embedding
+      - DATA_DIR=/data/kb
+      - SQLITE_PATH=/data/kb/db/app.sqlite3
+      - FAISS_INDEX_DIR=/data/kb/index
+      - QA_CONCURRENCY=1
+      - TOP_K_DEFAULT=6
+      - SCORE_THRESHOLD=0.55
+    volumes:
+      - /data/kb:/data/kb
+    depends_on:
+      - ollama
+    ports:
+      - "8080:8080" # 内网可去掉对外暴露
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "11434:11434"  # 内网可去掉对外暴露
+    volumes:
+      - /data/kb/ollama:/root/.ollama
+    # GPU 运行方式与你的环境相关：nvidia-container-runtime / rocm 等
+    # 部分环境可用如下配置（仅示例）：
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - /data/kb/redis:/data
+    ports:
+      - "6379:6379" # 内网可去掉对外暴露

@@ -1,0 +1,310 @@
+openapi: 3.0.3
+info:
+  title: KB-QA Single Manual API
+  version: 0.1.0
+  description: |
+    单手册知识库智能问答系统 API 草案（单机部署：Ollama + FAISS + SQLite）。
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: auth
+  - name: kb
+  - name: qa
+  - name: analytics
+  - name: admin
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      properties:
+        code: { type: string }
+        message: { type: string }
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string }
+        password: { type: string }
+    LoginResponse:
+      type: object
+      properties:
+        token: { type: string }
+        role: { type: string }
+    ManualVersion:
+      type: object
+      properties:
+        id: { type: integer }
+        version_name: { type: string }
+        status: { type: string }
+        created_at: { type: string }
+    Chunk:
+      type: object
+      properties:
+        id: { type: integer }
+        manual_version_id: { type: integer }
+        title_path: { type: string }
+        page_start: { type: integer, nullable: true }
+        page_end: { type: integer, nullable: true }
+        anchor: { type: string, nullable: true }
+        content_text: { type: string }
+        enabled: { type: integer }
+    AskRequest:
+      type: object
+      required: [question]
+      properties:
+        session_id: { type: integer, nullable: true }
+        question: { type: string }
+        top_k: { type: integer, default: 6 }
+    Citation:
+      type: object
+      properties:
+        chunk_id: { type: integer }
+        title_path: { type: string }
+        page_start: { type: integer, nullable: true }
+        anchor: { type: string, nullable: true }
+        quote: { type: string }
+        score: { type: number, format: float }
+    AskResponse:
+      type: object
+      properties:
+        answer_status: { type: string, enum: [OK, REFUSED, ERROR] }
+        answer: { type: string }
+        citations:
+          type: array
+          items: { $ref: '#/components/schemas/Citation' }
+        manual_version_id: { type: integer }
+        latency_ms: { type: integer }
+    HotTermsResponse:
+      type: object
+      properties:
+        window: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              term: { type: string }
+              count: { type: integer }
+
+security:
+  - bearerAuth: []
+paths:
+  /api/auth/login:
+    post:
+      tags: [auth]
+      summary: Login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginResponse' }
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/kb/manual/versions:
+    get:
+      tags: [kb]
+      summary: List manual versions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ManualVersion' }
+
+  /api/kb/manual/upload:
+    post:
+      tags: [kb]
+      summary: Upload a new manual version (KB_ADMIN)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, version_name]
+              properties:
+                version_name: { type: string }
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  manual_version_id: { type: integer }
+                  status: { type: string }
+        '403':
+          description: Forbidden
+
+  /api/kb/manual/{id}/parse:
+    post:
+      tags: [kb]
+      summary: Parse manual into chunks (KB_ADMIN)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  manual_version_id: { type: integer }
+                  status: { type: string }
+                  chunks: { type: integer }
+
+  /api/kb/manual/{id}/reindex:
+    post:
+      tags: [kb]
+      summary: Build embeddings and FAISS index (KB_ADMIN)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  manual_version_id: { type: integer }
+                  status: { type: string }
+
+  /api/kb/manual/{id}/activate:
+    post:
+      tags: [kb]
+      summary: Activate a manual version (KB_ADMIN)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  active_manual_version_id: { type: integer }
+
+  /api/kb/chunks:
+    get:
+      tags: [kb]
+      summary: List chunks
+      parameters:
+        - in: query
+          name: manual_version_id
+          required: false
+          schema: { type: integer }
+        - in: query
+          name: enabled
+          required: false
+          schema: { type: integer, enum: [0,1] }
+        - in: query
+          name: page
+          required: false
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: page_size
+          required: false
+          schema: { type: integer, default: 50 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Chunk' }
+                  total: { type: integer }
+
+  /api/kb/chunks/{chunk_id}:
+    patch:
+      tags: [kb]
+      summary: Update chunk (enable/disable) (KB_ADMIN)
+      parameters:
+        - in: path
+          name: chunk_id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled: { type: integer, enum: [0,1] }
+      responses:
+        '200':
+          description: OK
+
+  /api/qa/ask:
+    post:
+      tags: [qa]
+      summary: Ask a question (RAG + local LLM)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AskRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AskResponse' }
+
+  /api/analytics/hot-queries:
+    get:
+      tags: [analytics]
+      summary: Hot queries
+      parameters:
+        - in: query
+          name: window
+          required: false
+          schema: { type: string, enum: [24h, 7d], default: 24h }
+        - in: query
+          name: top_n
+          required: false
+          schema: { type: integer, default: 10 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HotTermsResponse' }
