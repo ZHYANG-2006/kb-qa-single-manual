@@ -3,7 +3,7 @@ info:
   title: KB-QA Single Manual API
   version: 0.1.0
   description: |
-    单手册知识库智能问答系统 API 草案（单机部署：Ollama + FAISS + SQLite）。
+    KB-QA Single Manual API 草案（单机部署：Ollama + FAISS + SQLite）。
 servers:
   - url: http://localhost:8080
 tags:
@@ -94,6 +94,21 @@ components:
 security:
   - bearerAuth: []
 paths:
+  /healthz:
+    get:
+      tags: [admin]
+      summary: Health check
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+
   /api/auth/login:
     post:
       tags: [auth]

@@ -14,6 +14,7 @@ services:
   backend:
     # 替换为你的后端镜像，或启用 build
     image: your-backend-image:latest
+    # Example: image: your-org/kb-qa-backend:0.1.0 (or use build: ./backend)
     container_name: backend
     environment:
       - TZ=Asia/Shanghai

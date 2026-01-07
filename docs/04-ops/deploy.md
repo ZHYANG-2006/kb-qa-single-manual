@@ -25,13 +25,20 @@
    - `docker exec -it ollama ollama pull qwen2.5:7b-instruct`
    - `docker exec -it ollama ollama pull qwen3-embedding`
 
-## 4. 端口规划（默认）
+## 4. 首次拉模型与验证 API
+- 如果上面的 pull 尚未执行，请先拉取问答与 Embedding 模型。
+- 验证 Embedding（Ollama /api/embed）：
+  - `curl -s http://localhost:11434/api/embed -d "{\"model\":\"qwen3-embedding\",\"input\":\"hello\"}"`
+- 验证流式输出（Ollama /api/chat, stream=true）：
+  - `curl -N http://localhost:11434/api/chat -d "{\"model\":\"qwen2.5:7b-instruct\",\"messages\":[{\"role\":\"user\",\"content\":\"ping\"}],\"stream\":true}"`
+
+## 5. 端口规划（默认）
 - Nginx：80/443
 - Backend：8080（仅内部）
 - Ollama：11434（仅内部）
 - Redis：6379（可选，仅内部）
 
-## 5. 上线检查
+## 6. 上线检查
 - 健康检查：/healthz（后端实现）
 - 能上传手册并完成解析与索引
 - 标准问题集抽查通过
