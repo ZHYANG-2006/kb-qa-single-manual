@@ -108,6 +108,12 @@ def make_quote(text: str, max_len: int = 240) -> str:
     return text[: max_len - 3] + "..."
 
 
+def write_json(payload: dict) -> None:
+    data = json.dumps(payload, ensure_ascii=False) + "\n"
+    sys.stdout.buffer.write(data.encode("utf-8", errors="replace"))
+    sys.stdout.buffer.flush()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Ask a question with retrieval and citations")
     parser.add_argument("--question", required=True, help="User question")
@@ -115,6 +121,12 @@ def main() -> int:
     parser.add_argument("--data_dir", default=None, help="Override data_dir from config")
     parser.add_argument("--top_k", type=int, default=None, help="Override top_k from config")
     parser.add_argument("--score_threshold", type=float, default=None, help="Override score_threshold")
+    parser.add_argument(
+        "--json-only",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Output JSON only to stdout (default: true)",
+    )
     args = parser.parse_args()
 
     config = load_config(args.config)
@@ -149,7 +161,7 @@ def main() -> int:
             "answer": "Manual does not contain enough information to answer.",
             "citations": [],
         }
-        print(json.dumps(out, ensure_ascii=False))
+        write_json(out)
         return 0
 
     retrieved = []
@@ -210,7 +222,7 @@ def main() -> int:
             "answer": answer_text or "Manual does not contain enough information to answer.",
             "citations": [],
         }
-        print(json.dumps(out, ensure_ascii=False))
+        write_json(out)
         return 0
 
     citations = []
@@ -231,7 +243,7 @@ def main() -> int:
         "answer": answer_text,
         "citations": citations,
     }
-    print(json.dumps(out, ensure_ascii=False))
+    write_json(out)
     return 0
 
 
