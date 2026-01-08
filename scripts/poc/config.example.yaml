@@ -1,0 +1,6 @@
+﻿ollama_base_url: "http://localhost:11434"
+chat_model: "llama3.1"
+embed_model: "nomic-embed-text"
+top_k: 5
+score_threshold: 0.2
+data_dir: "data"
